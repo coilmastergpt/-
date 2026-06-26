@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="편곡분석기">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<title>🎼 작곡/편곡 분석기</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #0d1117; color: #e6edf3; font-family: -apple-system, sans-serif; min-height: 100vh; padding: 16px; }
+.header { text-align: center; padding: 20px 0 16px; }
+.header h1 { font-size: 22px; font-weight: 700; }
+.header p { color: #8b949e; font-size: 13px; margin-top: 6px; }
+.card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+.card-title { font-size: 13px; color: #8b949e; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: #3fb950; display: inline-block; }
+.status-dot.red { background: #f85149; }
+.api-row { display: flex; gap: 8px; align-items: center; }
+.api-display { flex: 1; background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 10px 12px; font-size: 13px; color: #58a6ff; font-family: monospace; }
+button { background: #21262d; border: 1px solid #30363d; color: #e6edf3; border-radius: 8px; padding: 10px 14px; font-size: 13px; cursor: pointer; }
+button:hover { background: #30363d; }
+button.primary { background: #1f6feb; border-color: #1f6feb; color: white; font-weight: 600; }
+button.primary:hover { background: #388bfd; }
+button.primary:disabled { background: #21262d; border-color: #30363d; color: #484f58; cursor: not-allowed; }
+.upload-area { border: 2px dashed #30363d; border-radius: 10px; padding: 30px 20px; text-align: center; cursor: pointer; transition: all 0.2s; }
+.upload-area:hover { border-color: #1f6feb; background: #1f1f2e; }
+.upload-area .icon { font-size: 40px; margin-bottom: 10px; }
+.upload-area p { color: #8b949e; font-size: 13px; }
+.upload-area .file-name { color: #3fb950; font-size: 14px; font-weight: 600; margin-top: 8px; }
+label.form-label { font-size: 13px; color: #8b949e; display: block; margin-bottom: 6px; }
+input[type="text"], textarea, select { width: 100%; background: #0d1117; border: 1px solid #30363d; border-radius: 8px; color: #e6edf3; font-size: 14px; padding: 10px 12px; margin-bottom: 12px; }
+select { appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml;utf8,<svg fill='%238b949e' height='20' viewBox='0 0 24 24' width='20' xmlns='http://www.w3.org/2000/svg'><path d='M7 10l5 5 5-5z'/></svg>"); background-repeat: no-repeat; background-position: right 10px center; }
+textarea { resize: vertical; min-height: 70px; font-family: inherit; }
+.run-btn { width: 100%; padding: 16px; font-size: 16px; border-radius: 10px; margin-top: 4px; }
+.result-area { display: none; background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 16px; margin-top: 14px; }
+.result-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.result-head h3 { font-size: 15px; color: #58a6ff; }
+.progress-wrap { margin-bottom: 16px; }
+.progress-bar-bg { height: 8px; background: #21262d; border-radius: 4px; overflow: hidden; }
+.progress-bar { height: 100%; background: #3fb950; width: 0%; transition: width 0.3s; }
+.progress-text { font-size: 12px; color: #8b949e; margin-top: 6px; text-align: right; }
+.summary-box { background: #1c2128; border: 1px solid #3fb950; border-radius: 8px; padding: 14px; margin-bottom: 16px; font-size: 13px; line-height: 1.7; }
+.phase-title { font-size: 14px; color: #58a6ff; font-weight: 700; margin: 18px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #30363d; }
+.step { display: flex; gap: 10px; background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 12px; margin-bottom: 8px; transition: opacity 0.2s; }
+.step.done { opacity: 0.5; background: #111a11; }
+.step.done .step-text { text-decoration: line-through; }
+.step-check { flex-shrink: 0; width: 24px; height: 24px; border: 2px solid #444c56; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 14px; color: transparent; transition: all 0.15s; }
+.step-check.checked { background: #3fb950; border-color: #3fb950; color: #fff; }
+.step-num { flex-shrink: 0; width: 26px; height: 26px; background: #1f6feb; color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+.step-body { flex: 1; }
+.step-text { font-size: 13px; line-height: 1.6; }
+.step-key { display: inline-block; margin-top: 6px; background: #21262d; border: 1px solid #444c56; border-radius: 5px; padding: 2px 8px; font-size: 12px; font-family: monospace; color: #79c0ff; }
+.step-tip { font-size: 12px; color: #8b949e; margin-top: 5px; line-height: 1.5; }
+.error-box { background: #1c1c1c; border: 1px solid #f85149; border-radius: 8px; padding: 14px; margin-top: 14px; font-size: 13px; color: #f85149; display: none; }
+.loading { text-align: center; padding: 30px; color: #8b949e; display: none; }
+.spinner { width: 40px; height: 40px; border: 3px solid #30363d; border-top-color: #1f6feb; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 12px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); z-index: 100; align-items: center; justify-content: center; padding: 20px; }
+.modal-overlay.show { display: flex; }
+.modal { background: #161b22; border: 1px solid #30363d; border-radius: 14px; padding: 20px; width: 100%; max-width: 380px; }
+.modal h3 { font-size: 16px; margin-bottom: 10px; }
+.modal input { width: 100%; background: #0d1117; border: 1px solid #30363d; border-radius: 8px; color: #e6edf3; font-size: 13px; padding: 10px 12px; margin-bottom: 12px; font-family: monospace; }
+.modal-btns { display: flex; gap: 8px; }
+.modal-btns button { flex: 1; padding: 10px; }
+.reset-btn { font-size: 12px; padding: 6px 10px; }
+.tab-bar { display: flex; gap: 6px; margin-bottom: 14px; }
+.tab-btn { flex: 1; padding: 12px 6px; font-size: 13px; font-weight: 600; background: #161b22; border: 1px solid #30363d; border-radius: 10px; color: #8b949e; white-space: nowrap; }
+.tab-btn.active { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>🎼 작곡/편곡 분석기</h1>
+  <p>Suno 곡을 Logic Pro 12에서 다듬는 따라하기 가이드 (미디 못 쳐도 OK!)</p>
+</div>
+
+<div class="card">
+  <div class="card-title">🔑 API 키 설정 <span id="statusDot" class="status-dot red"></span><span id="statusText" style="font-size:12px;">미설정</span></div>
+  <div class="api-row">
+    <div class="api-display" id="apiDisplay">API 키를 설정해주세요</div>
+    <button onclick="openModal()">변경</button>
+  </div>
+</div>
+
+<div class="tab-bar">
+  <button class="tab-btn active" id="tabGuideBtn" onclick="switchTab('guide')">📋 편곡 가이드</button>
+  <button class="tab-btn" id="tabHelperBtn" onclick="switchTab('helper')">📸 화면 도우미</button>
+  <button class="tab-btn" id="tabMyInstBtn" onclick="switchTab('myinst')">🎹 내 악기</button>
+  <button class="tab-btn" id="tabLearnBtn" onclick="switchTab('learn')">📚 학습 기록</button>
+</div>
+
+<div id="tabGuide">
+<div class="card">
+  <div class="card-title">🎵 음악 파일 선택</div>
+  <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+    <div class="icon">🎵</div>
+    <p>음악 파일을 선택하세요</p>
+    <p style="font-size:12px;margin-top:4px;">MP3, WAV, M4A 지원</p>
+    <div class="file-name" id="fileName"></div>
+  </div>
+  <input type="file" id="fileInput" accept=".mp3,.wav,.m4a,.aac,.flac" style="display:none">
+</div>
+
+<div class="card">
+  <div class="card-title">⚙️ 설정 <span style="color:#3fb950;font-size:11px;">(모르면 그냥 두세요!)</span></div>
+
+  <label class="form-label">🎼 장르 / 편성</label>
+  <select id="genreInput">
+    <option value="오케스트라">🎻 오케스트라 (전체 관현악)</option>
+    <option value="현악 4중주">🎻 현악 4중주 (소편성)</option>
+    <option value="피아노 솔로">🎹 피아노 솔로</option>
+    <option value="팝 발라드">🎵 팝 / 발라드 (피아노+밴드)</option>
+    <option value="밴드 (락/팝)">🎸 밴드 (락/팝 - 기타,베이스,드럼)</option>
+    <option value="신스 / 일렉트로닉">🎛️ 신스 / 일렉트로닉</option>
+    <option value="재즈 / 어쿠스틱">🎷 재즈 / 어쿠스틱</option>
+    <option value="시네마틱 (오케스트라+신스)">🎬 시네마틱 (오케스트라+신스)</option>
+  </select>
+
+  <label class="form-label">🎵 Key (조성)</label>
+  <input type="text" id="keyInput" placeholder="자동 감지">
+
+  <label class="form-label">🎯 목표 스타일</label>
+  <input type="text" id="styleInput" placeholder="예: 히사이시 스타일" value="히사이시 스타일">
+
+  <label class="form-label">✏️ 추가 요청 (선택)</label>
+  <textarea id="extraInput" placeholder="예: 클라이막스를 더 웅장하게, 오보에 꼭 넣어주세요 등"></textarea>
+</div>
+
+<button class="primary run-btn" id="runBtn" onclick="analyze()" disabled>🎼 AI 분석 시작!</button>
+
+<div class="loading" id="loading">
+  <div class="spinner"></div>
+  <p>AI가 따라하기 단계를 만들고 있어요...</p>
+  <p style="font-size:12px;margin-top:6px;color:#484f58;">보통 30~50초 걸려요</p>
+</div>
+<div class="error-box" id="errorBox"></div>
+
+<div class="result-area" id="resultArea">
+  <div class="result-head">
+    <h3>📋 Logic Pro 따라하기 가이드</h3>
+    <button class="reset-btn" onclick="resetChecks()">체크 초기화</button>
+  </div>
+  <div class="progress-wrap">
+    <div class="progress-bar-bg"><div class="progress-bar" id="progressBar"></div></div>
+    <div class="progress-text" id="progressText">0 / 0 완료</div>
+  </div>
+  <div id="resultContent"></div>
+</div>
+</div><!-- /tabGuide -->
+
+<div id="tabHelper" style="display:none;">
+  <div class="card">
+    <div class="card-title">📸 화면 도우미 <span style="color:#3fb950;font-size:11px;">(막히면 화면 찍어서 물어보세요!)</span></div>
+    <p style="font-size:13px;color:#8b949e;line-height:1.6;margin-bottom:12px;">
+      Logic Pro 화면을 캡처해서 올리고, 뭘 하고 싶은지 물어보세요.
+      AI가 화면을 직접 보고 어디를 눌러야 하는지 알려드려요.
+    </p>
+    <div class="upload-area" id="shotArea" onclick="document.getElementById('shotInput').click()">
+      <div class="icon">🖼️</div>
+      <p>Logic Pro 화면 캡처를 올리세요</p>
+      <p style="font-size:12px;margin-top:4px;">PNG, JPG 지원 · 맥북 캡처: Cmd+Shift+4</p>
+      <div class="file-name" id="shotName"></div>
+    </div>
+    <input type="file" id="shotInput" accept="image/png,image/jpeg,image/jpg,image/webp" style="display:none">
+    <img id="shotPreview" style="display:none;width:100%;border-radius:8px;margin-top:12px;border:1px solid #30363d;">
+
+    <label class="form-label" style="margin-top:14px;">💬 무엇을 하고 싶나요?</label>
+    <textarea id="shotQuestion" placeholder="예: 스템 분리하고 싶어요 / 코드 트랙은 어디서 열어요? / 이 빨간 글씨가 뭐예요?"></textarea>
+  </div>
+
+  <button class="primary run-btn" id="shotBtn" onclick="askScreen()" disabled>📸 화면 보고 알려줘!</button>
+
+  <div class="loading" id="shotLoading">
+    <div class="spinner"></div>
+    <p>AI가 화면을 보고 있어요...</p>
+    <p style="font-size:12px;margin-top:6px;color:#484f58;">보통 10~20초 걸려요</p>
+  </div>
+  <div class="error-box" id="shotError"></div>
+
+  <div class="result-area" id="shotResult">
+    <h3 style="font-size:15px;color:#58a6ff;margin-bottom:14px;">💡 도움말</h3>
+    <div id="shotAnswer" style="font-size:14px;line-height:1.8;white-space:pre-wrap;"></div>
+  </div>
+</div><!-- /tabHelper -->
+
+<div id="tabMyInst" style="display:none;">
+  <div class="card">
+    <div class="card-title">🎹 내 악기 등록 <span style="color:#3fb950;font-size:11px;">(한 번만 하면 돼요!)</span></div>
+    <p style="font-size:13px;color:#8b949e;line-height:1.6;margin-bottom:12px;">
+      Logic Pro에서 <b>Library(라이브러리)</b>를 열고(키보드 Y), 악기 목록이 보이는 화면을 캡처해서 올려주세요.
+      AI가 당신이 가진 악기를 정리하고 저장해요. 그러면 편곡 가이드가 <b>당신이 가진 악기 안에서만</b> 안내해요.
+    </p>
+    <div style="background:#1c2128;border:1px solid #30363d;border-radius:8px;padding:10px 12px;font-size:12px;color:#8b949e;line-height:1.6;margin-bottom:12px;">
+      💡 캡처하는 법: Logic에서 키보드 <b>Y</b>를 눌러 왼쪽에 Library를 연다 → 'Studio Strings' 같은 목록이 보이면 → 맥북 <b>Cmd+Shift+4</b>로 그 부분을 캡처
+    </div>
+    <div class="upload-area" id="instArea" onclick="document.getElementById('instInput2').click()">
+      <div class="icon">🖼️</div>
+      <p>Library 화면 캡처를 올리세요</p>
+      <p style="font-size:12px;margin-top:4px;">여러 장 가능 (현악·목관·금관 화면 각각)</p>
+      <div class="file-name" id="instShotName"></div>
+    </div>
+    <input type="file" id="instInput2" accept="image/png,image/jpeg,image/jpg,image/webp" multiple style="display:none">
+    <div id="instPreviews" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;"></div>
+  </div>
+
+  <button class="primary run-btn" id="instBtn" onclick="scanInstruments()" disabled>🎹 내 악기 확인하기</button>
+
+  <div class="loading" id="instLoading">
+    <div class="spinner"></div>
+    <p>AI가 악기 목록을 읽고 있어요...</p>
+  </div>
+  <div class="error-box" id="instError"></div>
+
+  <div class="result-area" id="instResult">
+    <div class="result-head">
+      <h3>🎹 내가 가진 악기</h3>
+      <button class="reset-btn" onclick="clearMyInst()">목록 지우기</button>
+    </div>
+    <div id="instList" style="font-size:14px;line-height:1.8;"></div>
+  </div>
+
+  <div class="card" id="savedInstCard" style="display:none;margin-top:14px;">
+    <div class="card-title">✅ 저장된 내 악기 목록</div>
+    <div id="savedInstList" style="font-size:13px;line-height:1.7;color:#e6edf3;"></div>
+  </div>
+</div><!-- /tabMyInst -->
+
+<div id="tabLearn" style="display:none;">
+  <div class="card">
+    <div class="card-title">📚 학습 기록 — 날짜별 진행사항</div>
+    <p style="font-size:13px;color:#8b949e;line-height:1.6;margin-bottom:12px;">
+      오늘 배운 내용을 체크✅ 하세요. 뇌경색 후 기억이 어려워도 여기 보면 다 기록돼있어요! 😊
+    </p>
+  </div>
+
+  <div id="learnSessions" style="max-height:70vh;overflow-y:auto;"></div>
+
+  <button class="primary run-btn" onclick="addNewSession()">➕ 새로운 세션 시작</button>
+
+  <div class="card" style="margin-top:14px;background:#1c1c28;border-color:#444c56;">
+    <div style="font-size:13px;color:#8b949e;">
+      <strong>💡 사용 방법:</strong><br>
+      1️⃣ 오늘 배운 내용의 체크박스를 눌러서 ✅ 표시<br>
+      2️⃣ "다음에 할 일" 적어두기<br>
+      3️⃣ 앱 다시 열어도 다 저장돼있어요!
+    </div>
+  </div>
+</div><!-- /tabLearn -->
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h3>🔑 API 키 입력</h3>
+    <p style="font-size:12px;color:#8b949e;margin-bottom:10px;">Anthropic Console에서 발급받은 키</p>
+    <input type="password" id="apiKeyInput" placeholder="sk-ant-api03-...">
+    <div class="modal-btns">
+      <button onclick="closeModal()">취소</button>
+      <button class="primary" onclick="saveKey()">저장</button>
+    </div>
+  </div>
+</div>
+
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+
+let selectedFile = null;
+let currentSteps = [];
+let shotBase64 = null;
+let shotMediaType = null;
+
+function switchTab(tab) {
+  const tabs = {
+    guide:  { el:'tabGuide',  btn:'tabGuideBtn' },
+    helper: { el:'tabHelper', btn:'tabHelperBtn' },
+    myinst: { el:'tabMyInst', btn:'tabMyInstBtn' },
+    learn:  { el:'tabLearn',  btn:'tabLearnBtn' },
+  };
+  for (const key in tabs) {
+    const isActive = (key === tab);
+    document.getElementById(tabs[key].el).style.display = isActive ? 'block' : 'none';
+    document.getElementById(tabs[key].btn).classList.toggle('active', isActive);
+  }
+  if (tab === 'learn') renderLearningSessions(); // 학습 기록 탭 열릴 때마다 새로고침
+}
+
+window.addEventListener('load', () => {
+  const key = localStorage.getItem('anthropic_api_key');
+  if (key) updateKeyDisplay(key);
+  renderSavedInst();
+  initLearningLog(); // 앱 시작할 때 학습 로그 초기화
+});
+
+function openModal() {
+  document.getElementById('modalOverlay').classList.add('show');
+  document.getElementById('apiKeyInput').value = localStorage.getItem('anthropic_api_key') || '';
+}
+function closeModal() { document.getElementById('modalOverlay').classList.remove('show'); }
+function saveKey() {
+  const key = document.getElementById('apiKeyInput').value.trim();
+  if (!key.startsWith('sk-ant-')) { alert('올바른 API 키가 아니에요!\nsk-ant- 로 시작해야 해요.'); return; }
+  localStorage.setItem('anthropic_api_key', key);
+  updateKeyDisplay(key);
+  closeModal();
+}
+function updateKeyDisplay(key) {
+  document.getElementById('apiDisplay').textContent = key.substring(0,18) + '...';
+  document.getElementById('statusDot').classList.remove('red');
+  document.getElementById('statusText').textContent = '연결됨';
+  checkRunBtn();
+}
+function checkRunBtn() {
+  document.getElementById('runBtn').disabled = !(localStorage.getItem('anthropic_api_key') && selectedFile);
+  if (typeof checkShotBtn === 'function') checkShotBtn();
+  if (typeof checkInstBtn === 'function') checkInstBtn();
+}
+
+document.getElementById('fileInput').addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  if (f) { selectedFile = f; document.getElementById('fileName').textContent = `✅ ${f.name} (${(f.size/1024/1024).toFixed(1)}MB)`; checkRunBtn(); }
+});
+const ua = document.getElementById('uploadArea');
+ua.addEventListener('dragover', e => { e.preventDefault(); ua.style.borderColor='#1f6feb'; });
+ua.addEventListener('dragleave', () => { ua.style.borderColor='#30363d'; });
+ua.addEventListener('drop', e => {
+  e.preventDefault(); ua.style.borderColor='#30363d';
+  const f = e.dataTransfer.files[0];
+  if (f) { selectedFile = f; document.getElementById('fileName').textContent = `✅ ${f.name} (${(f.size/1024/1024).toFixed(1)}MB)`; checkRunBtn(); }
+});
+
+// ===== 곡을 실제로 분석하기 (Web Audio API) =====
+async function analyzeAudio(file) {
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+
+    const duration = audioBuffer.duration;
+    const sampleRate = audioBuffer.sampleRate;
+    const data = audioBuffer.getChannelData(0); // 첫 채널
+
+    // 1) 구간별 에너지(소리 크기) 측정 — 곡을 10토막으로 나눠서
+    const sections = 10;
+    const blockSize = Math.floor(data.length / sections);
+    const energies = [];
+    for (let s = 0; s < sections; s++) {
+      let sum = 0;
+      const start = s * blockSize;
+      const end = start + blockSize;
+      for (let i = start; i < end; i += 100) { // 100칸씩 건너뛰며 샘플링(속도)
+        sum += data[i] * data[i];
+      }
+      energies.push(Math.sqrt(sum / (blockSize / 100)));
+    }
+    // 0~100으로 정규화
+    const maxE = Math.max(...energies) || 1;
+    const energyPct = energies.map(e => Math.round(e / maxE * 100));
+
+    // 가장 조용한/큰 구간 찾기
+    const loudestIdx = energyPct.indexOf(Math.max(...energyPct));
+    const quietestIdx = energyPct.indexOf(Math.min(...energyPct));
+    const secLen = duration / sections;
+    const fmtTime = (idx) => {
+      const t = Math.round(idx * secLen);
+      return `${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
+    };
+
+    // 2) 대략적인 BPM 추정 (에너지 피크 간격)
+    let bpm = estimateBPM(data, sampleRate);
+
+    // 3) 음역대 분석 → 어떤 악기가 쓰였는지 추정 (FFT)
+    const instruments = analyzeInstruments(audioBuffer, ctx);
+
+    ctx.close();
+
+    return {
+      duration: `${Math.floor(duration/60)}분 ${Math.round(duration%60)}초`,
+      bpm: bpm ? `약 ${bpm} BPM` : '측정 어려움',
+      energyShape: energyPct.join('-'),
+      climax: `${fmtTime(loudestIdx)} 부근 (가장 큰 부분)`,
+      quietest: `${fmtTime(quietestIdx)} 부근 (가장 조용한 부분)`,
+      instruments: instruments
+    };
+  } catch (e) {
+    return null; // 분석 실패해도 앱은 계속 작동
+  }
+}
+
+// 간단한 BPM 추정
+// 음역대(주파수)를 분석해서 어떤 악기가 쓰였는지 추정
+function analyzeInstruments(audioBuffer, ctx) {
+  try {
+    const data = audioBuffer.getChannelData(0);
+    const sampleRate = audioBuffer.sampleRate;
+    // 곡 중간 부분에서 분석용 샘플 추출 (조용한 인트로 말고 본론)
+    const fftSize = 32768;
+    const start = Math.floor(data.length / 2) - fftSize;
+    const slice = data.slice(Math.max(0,start), Math.max(0,start)+fftSize);
+
+    // 직접 간단한 DFT 대신, 여러 토막의 평균 에너지를 음역대별로 계산
+    // (브라우저에서 빠르게: 시간영역을 음역대 필터 없이 FFT 한 번)
+    const re = new Float32Array(fftSize);
+    const im = new Float32Array(fftSize);
+    for (let i=0;i<fftSize;i++){ re[i]=slice[i]||0; im[i]=0; }
+    fftInPlace(re, im); // 아래 정의된 간단 FFT
+
+    const bands = [
+      { name:'콘트라베이스/팀파니', lo:20, hi:80 },
+      { name:'첼로/베이스', lo:80, hi:250 },
+      { name:'비올라/호른', lo:250, hi:500 },
+      { name:'바이올린/목관(플루트·클라리넷)', lo:500, hi:2000 },
+      { name:'바이올린 고음/플루트', lo:2000, hi:6000 },
+      { name:'하프/심벌/반짝임', lo:6000, hi:11000 },
+    ];
+    const binHz = sampleRate / fftSize;
+    let total = 0;
+    const bandE = bands.map(b => {
+      let e=0;
+      const loBin=Math.floor(b.lo/binHz), hiBin=Math.floor(b.hi/binHz);
+      for(let k=loBin;k<hiBin && k<fftSize/2;k++){ e += Math.sqrt(re[k]*re[k]+im[k]*im[k]); }
+      total += e;
+      return e;
+    });
+    if (total===0) return null;
+    return bands.map((b,i)=>({ name:b.name, pct: Math.round(bandE[i]/total*100) }))
+                .sort((a,b)=>b.pct-a.pct);
+  } catch(e) { return null; }
+}
+
+// 간단한 반복형 FFT (라이브러리 없이)
+function fftInPlace(re, im) {
+  const n = re.length;
+  for (let i=1, j=0; i<n; i++) {
+    let bit = n>>1;
+    for (; j&bit; bit>>=1) j^=bit;
+    j^=bit;
+    if (i<j){ [re[i],re[j]]=[re[j],re[i]]; [im[i],im[j]]=[im[j],im[i]]; }
+  }
+  for (let len=2; len<=n; len<<=1) {
+    const ang = -2*Math.PI/len;
+    const wr=Math.cos(ang), wi=Math.sin(ang);
+    for (let i=0;i<n;i+=len) {
+      let cwr=1, cwi=0;
+      for (let k=0;k<len/2;k++) {
+        const ur=re[i+k], ui=im[i+k];
+        const vr=re[i+k+len/2]*cwr - im[i+k+len/2]*cwi;
+        const vi=re[i+k+len/2]*cwi + im[i+k+len/2]*cwr;
+        re[i+k]=ur+vr; im[i+k]=ui+vi;
+        re[i+k+len/2]=ur-vr; im[i+k+len/2]=ui-vi;
+        const ncwr=cwr*wr-cwi*wi; cwi=cwr*wi+cwi*wr; cwr=ncwr;
+      }
+    }
+  }
+}
+
+// 간단한 BPM 추정
+function estimateBPM(data, sampleRate) {
+  try {
+    const downsample = 4;
+    const filtered = [];
+    for (let i = 0; i < data.length; i += downsample) filtered.push(Math.abs(data[i]));
+    const windowSize = Math.floor(sampleRate / downsample / 4);
+    let peaks = [];
+    for (let i = windowSize; i < filtered.length - windowSize; i += windowSize) {
+      let localMax = 0, localIdx = i;
+      for (let j = i; j < i + windowSize; j++) {
+        if (filtered[j] > localMax) { localMax = filtered[j]; localIdx = j; }
+      }
+      if (localMax > 0.15) peaks.push(localIdx);
+    }
+    if (peaks.length < 4) return null;
+    const intervals = [];
+    for (let i = 1; i < peaks.length; i++) intervals.push(peaks[i] - peaks[i-1]);
+    intervals.sort((a,b)=>a-b);
+    const median = intervals[Math.floor(intervals.length/2)];
+    const secondsPerBeat = (median * downsample) / sampleRate;
+    let bpm = Math.round(60 / secondsPerBeat);
+    while (bpm > 180) bpm = Math.round(bpm/2);
+    while (bpm < 60) bpm = bpm * 2;
+    return bpm;
+  } catch(e) { return null; }
+}
+
+async function analyze() {
+  const apiKey = localStorage.getItem('anthropic_api_key');
+  if (!apiKey || !selectedFile) return;
+  document.getElementById('runBtn').disabled = true;
+  document.getElementById('loading').style.display = 'block';
+  document.getElementById('errorBox').style.display = 'none';
+  document.getElementById('resultArea').style.display = 'none';
+
+  const genre = document.getElementById('genreInput').value;
+  const key = document.getElementById('keyInput').value.trim() || '자동 감지';
+  const style = document.getElementById('styleInput').value.trim() || '자유';
+  const extra = document.getElementById('extraInput').value.trim();
+
+  // 곡을 실제로 분석 (실패해도 계속 진행)
+  document.querySelector('#loading p').textContent = '곡을 듣고 분석하는 중...';
+  const audioInfo = await analyzeAudio(selectedFile);
+  window.lastAudioInfo = audioInfo;
+  document.querySelector('#loading p').textContent = 'AI가 따라하기 단계를 만들고 있어요...';
+
+  let audioReport = '';
+  if (audioInfo) {
+    let instLine = '';
+    if (audioInfo.instruments) {
+      instLine = '\n- 음역대 분석으로 추정한 사용 악기(비중 높은 순): ' +
+        audioInfo.instruments.map(x => `${x.name}(${x.pct}%)`).join(', ');
+    }
+    audioReport = `
+
+[이 곡을 실제로 분석한 결과 — 이 데이터를 반드시 활용하세요]
+- 길이: ${audioInfo.duration}
+- 템포: ${audioInfo.bpm}
+- 곡 전체 에너지(소리 크기) 흐름, 처음→끝 10등분: ${audioInfo.energyShape} (숫자가 클수록 웅장/큰 부분)
+- 클라이맥스 위치: ${audioInfo.climax}
+- 가장 조용한 부분: ${audioInfo.quietest}${instLine}
+이 에너지 흐름을 보고, 어디서 악기를 더하고(크레셴도) 어디서 빼야(조용하게) 하는지 구체적인 시간대와 함께 안내하세요.
+위 "사용 악기" 추정을 바탕으로, 이 곡을 Logic Pro의 깨끗한 음원(예: Studio Strings, 목관, 하프 등)으로 새로 입히려면 어떤 악기 트랙을 만들어야 하는지도 단계에 포함하세요. (음역대 분석은 추정이므로 단정하지 말고 "~로 추정됩니다"라고 표현)`;
+  }
+
+  // 사용자가 등록한 내 악기 목록을 프롬프트에 주입
+  let myInstReport = '';
+  try {
+    const mi = JSON.parse(localStorage.getItem('my_instruments') || 'null');
+    if (mi) {
+      const lines = [];
+      const labels = { strings:'현악', woodwinds:'목관', brass:'금관', percussion:'타악', keys:'건반', harp:'하프', other:'기타' };
+      for (const k in labels) { if ((mi[k]||[]).length) lines.push(`${labels[k]}: ${mi[k].join(', ')}`); }
+      if (lines.length) {
+        myInstReport = `
+
+[사용자가 실제로 가진 Logic 악기 목록 — 매우 중요]
+${lines.join('\n')}
+★반드시 위 목록에 있는 악기 안에서만 편곡을 안내하세요. 목록에 없는 악기(예: 사용자가 안 가진 라이브러리)는 쓰라고 하지 마세요. 만약 오케스트라에 필요한데 목록에 없는 악기가 있으면, "이건 없으니 가진 OO로 대체하세요" 또는 "무료 BBC Discover를 받으면 됩니다"라고 안내하세요.`;
+      }
+    }
+  } catch(e) {}
+
+  const prompt = `당신은 Logic Pro 작곡/편곡 전문가입니다. 초보자가 그대로 따라할 수 있도록, 1번부터 순서대로 따라하면 편곡이 완성되는 단계별 작업 지시를 만들어주세요.
+
+파일: ${selectedFile.name} (${(selectedFile.size/1024/1024).toFixed(1)}MB)
+장르/편성: ${genre}
+조성: ${key} | 스타일: ${style}${extra ? ' | 요청: '+extra : ''}${audioReport}${myInstReport}
+
+중요 규칙:
+- 사용자는 음악 초보입니다. Suno AI로 만든 곡(wav)을 Logic Pro 12에서 다듬어 "${genre}" 편곡을 완성하려고 합니다.
+- 사용자는 미디를 직접 칠 줄 모릅니다. 그래서 Logic Pro 12의 자동 기능을 최대한 활용하는 순서로 만드세요.
+- 아래 메뉴 경로는 Apple 공식 매뉴얼로 검증된 정확한 경로입니다. 반드시 이대로만 안내하고, 절대 다른 경로로 바꾸거나 추측하지 마세요:
+  (1) Suno wav를 Logic에 불러오기: 방법은 두 가지. (a) 파인더에서 wav 파일을 Logic의 트랙 영역(가운데 빈 공간)으로 직접 드래그 앤 드롭하면 자동으로 오디오 트랙이 생기며 들어옴. (b) 만약 "Create New Track"(새 트랙 만들기) 창이 뜨면, 4개 중 맨 오른쪽 파란색 "Audio"를 선택하고 그 안의 "Mic or Line"을 고른 뒤 "Create"를 누름. (Suno 곡은 완성된 소리=오디오이므로 MIDI나 Session Player가 아니라 반드시 Audio를 선택). 트랙이 생기면 wav 파일을 그 트랙으로 드래그. 템포 정보를 물어보면 일단 그대로 수락.
+  (2) 스템 분리: 먼저 파형 막대(오디오 리전)를 한 번 클릭해서 선택함. 그다음 두 가지 방법 중 하나로 Stem Splitter 실행 — (방법A, 추천) 위쪽 메뉴 막대의 "Functions" 또는 "Edit" 메뉴를 열어 "Stem Splitter"를 찾아 클릭. (방법B) 파형 막대를 Control+클릭(우클릭)했을 때 메뉴가 나오면 "Processing → Stem Splitter" 선택. ※ 우클릭이 안 먹히는 경우가 많으니 안 되면 반드시 방법A(Functions/Edit 메뉴)를 쓰라고 안내할 것. Stem Splitter 창이 뜨면 원하는 악기를 체크(오케스트라 곡이면 6개 다 체크해도 됨) → "Apply" 클릭. 분리된 트랙들이 묶음으로 아래에 생기고 원본은 자동 음소거됨. (Logic은 보컬/드럼/베이스/기타/피아노/Other 6종으로만 나뉘며, 오케스트라의 현악·관악은 주로 Piano와 Other 트랙에 들어감 — 이 점을 미리 알려줄 것)
+  (3) 코드 따기 (Chord ID): 먼저 글로벌 트랙을 연다 — 트랙 헤더 위쪽의 "Global Tracks" 버튼을 클릭하거나 키보드 G를 누름. 코드 트랙(Chord track)이 안 보이면 메뉴 "Track → Global Tracks → Show Chord Track"으로 켠다. 그다음 파형 막대(오디오 리전)를 코드 트랙 위로 드래그하면 C, Am 같은 코드가 자동 분석되어 나옴. (다른 방법: 리전을 선택하고 Control+클릭 → "Chords → Analyze Chords"). 분석이 틀린 부분은 코드를 더블클릭해 수정 가능.
+  (4) 코드 트랙을 따라 자동 반주 만들기 (Session Player): 트랙 헤더 위의 "Add Tracks"(+) 버튼 클릭 → New Tracks 창에서 "Session Player" 선택 → 종류 고르기(Keyboard Player=피아노 반주, Bass Player=베이스). ★중요: Bass/Keyboard Player는 만들 때 "Use Default Chord Progression for New Regions" 체크박스를 반드시 해제해야 (3)에서 만든 코드 트랙을 따라감. 해제 안 하면 엉뚱한 기본 코드를 연주함. → "Create" 클릭. 생성된 Session Player 리전은 코드 트랙의 화음(C, Am 등)을 자동으로 따라 연주함. 미디를 직접 칠 필요 전혀 없음.
+  (5) "${genre}"에 맞는 악기(현악/관악 등) 입히기: 라이브러리(Y)에서 악기 선택.
+  (6) 믹스/마무리: 믹서(X)에서 볼륨 조절, 저장(Cmd+S).
+- 각 단계마다 어떤 메뉴, 어떤 버튼을 누르는지 위 경로 그대로 구체적으로. 검증된 단축키만 사용: 글로벌트랙(코드트랙 열기)=G, 재생=Space, 저장=Cmd+S, 사이클=C, 실행취소=Cmd+Z, 라이브러리=Y, 믹서=X, 에디터=E.
+- 확실하지 않은 메뉴 위치나 단축키는 지어내지 말고, 대신 "화면 도우미 탭에서 화면을 캡처해 물어보세요"라고 안내하세요.
+- 단축키 없는 작업은 key를 빈 문자열("")로.
+- 초등학생도 이해할 정도로 쉽게. 미디를 못 쳐도 따라할 수 있게.
+- 매우 중요: 작업 중에 창이나 팝업이 떠서 여러 버튼 중 하나를 골라야 하는 갈림길(예: 트랙 종류 선택창, 프리셋 선택창, 저장 형식 선택창)이 나오는 단계라면, 반드시 "어떤 창이 뜨고, 그 안에서 정확히 어느 버튼/항목을 눌러야 하는지"를 콕 집어서 알려주세요. 초보는 이런 선택 화면에서 가장 많이 막힙니다. 예: "Create New Track 창이 뜨면 맨 오른쪽 파란색 Audio를 고르고 Create를 누르세요."
+- 단계는 12~16개. 너무 길지 않게.
+
+[오케스트라 편곡 표준 지식 — 악기 입히기 단계에서 아래 내용을 반드시 구체적으로 알려주세요]
+
+[악기 사전 — 각 악기의 정확한 정보. 음역대와 주법은 변하지 않는 음악 기본이므로 신뢰 가능. Logic 음원 이름은 "대표 예시"이며, 정확한 패치 이름은 버전마다 다를 수 있으니 "비슷한 이름의 현악/목관 음원을 고르세요, 정확한 이름은 화면 도우미로 확인하세요"라고 안내할 것.]
+
+현악기(Strings) — 곡의 핵심, 따뜻하고 지속적인 소리:
+- 제1바이올린(Violin 1): 음역 G3~E7. 주로 멜로디. 높고 밝음. Logic 예시: Studio Strings의 Violin/Violins.
+- 제2바이올린(Violin 2): 음역 G3~E7. 화음의 윗부분, 제1바이올린 보조.
+- 비올라(Viola): 음역 C3~E6. 화음 가운데, 따뜻한 중음. 멜로디도 가능하나 어두움.
+- 첼로(Cello): 음역 C2~E5. 화음 아랫부분 또는 감성적 멜로디. 사람 목소리 같은 음색.
+- 콘트라베이스(Contrabass/Double Bass): 음역 E1~G3. 가장 낮은 베이스 라인. 첼로보다 한 옥타브 아래.
+- 주법: legato(부드럽게 이음)=가장 기본, pizzicato(손가락으로 뜯기)=가볍고 통통, tremolo(빠르게 떨기)=긴장감, staccato(짧게 끊기)=리듬감.
+- 초보 주의: 각 악기의 음역을 벗어나면 부자연스럽거나 소리가 안 남. 첼로에 너무 높은 음, 바이올린에 너무 낮은 음 금지.
+
+목관악기(Woodwinds) — 부드럽고 노래하는 듯한 색채:
+- 플루트(Flute): 음역 C4~D7. 맑고 높음. 멜로디나 장식.
+- 오보에(Oboe): 음역 Bb3~G6. 약간 구슬프고 또렷한 멜로디.
+- 클라리넷(Clarinet): 음역 D3~Bb6. 부드럽고 둥근 음색, 넓은 음역.
+- 바순(Bassoon): 음역 Bb1~Eb5. 낮은 목관, 코믹하거나 묵직한 저음.
+
+금관악기(Brass) — 강하고 웅장, 클라이맥스용:
+- 호른(French Horn): 음역 B1~F5. 따뜻하고 둥근 금관, 화음 패드에 좋음.
+- 트럼펫(Trumpet): 음역 E3~C6. 밝고 화려, 팡파르.
+- 트롬본(Trombone): 음역 E2~Bb4. 묵직한 금관 화음.
+- 튜바(Tuba): 음역 D1~F4. 금관의 최저음.
+- 초보 주의: 금관은 매우 크므로 조용한 부분엔 빼고, 클라이맥스에서만 또는 아주 작게.
+
+타악기(Percussion) — 리듬과 강조:
+- 팀파니(Timpani): 음정 있는 큰 북. 코드의 근음을 강타, 클라이맥스 강조.
+- 심벌즈(Cymbals): 클라이맥스 정점에서 한 번.
+- 글로켄슈필/벨: 반짝이는 고음 장식.
+
+기타:
+- 하프(Harp): 음역 넓음. 아르페지오(코드를 분산해 또르륵)로 장식, 물·눈·반짝임 표현.
+- 피아노(Piano): 멜로디·화음 모두. 오케스트라에선 보조 또는 솔로.
+
+[배치/리버브/보이싱/역할은 아래 (A)(B)(C)(D) 참고]
+
+[Logic 기본 음원 vs 추가 구매 — 초보자가 "이거 사야 하나?" 헷갈리지 않게 반드시 안내]
+★결론 먼저: Logic Pro 12만으로 오케스트라 곡을 충분히 만들 수 있습니다. 처음엔 아무것도 살 필요 없습니다.
+
+Logic Pro 12에 "기본 포함"된 오케스트라 음원 (무료, 추가 설치만 하면 됨):
+- Studio Strings: 현악기(바이올린·비올라·첼로·콘트라베이스), 여러 주법(sustain/staccato 등) 포함. 오케스트라 현악의 핵심.
+- Studio Horns: 금관(호른·트럼펫·트롬본 등).
+- Studio Piano: 고음질 그랜드 피아노.
+- 그 외 다양한 악기/신스(Alchemy, Sculpture 등)와 리버브(Space Designer, ChromaVerb)도 기본 포함.
+- 사용법: 트랙 만들 때 Library(Y)에서 "Studio Strings" 등을 고르면 됨. 처음 쓸 때 Logic이 "추가 사운드 다운로드"를 권하면 받으면 됨(무료).
+※ 주의: 기본 음원에 목관(플루트·오보에·클라리넷)과 하프는 Studio 시리즈에 별도로 다 갖춰져 있지 않을 수 있음. 이 경우 (1) 무료 대안을 쓰거나 (2) 비슷한 음색으로 대체하라고 안내. 정확히 뭐가 깔려있는지는 "화면 도우미"로 Library 화면을 캡처해 확인하라고 권할 것.
+
+"무료로 더 좋은 음원" (선택, 안 사도 됨):
+- Spitfire LABS (무료): 다양한 악기, 가볍고 좋음.
+- Spitfire BBC Symphony Orchestra Discover (무료): 현악·목관·금관·타악 33종, 용량 작음. 오케스트라 입문에 매우 좋음.
+- Orchestral Tools SINE factory (무료): 현악 앙상블 등.
+
+"유료 음원" (실력이 더 늘고 돈 쓸 의향 있을 때만, 절대 필수 아님):
+- Spitfire Audio 오케스트라 컬렉션, EastWest, Native Instruments(Komplete/Kontakt 기반 라이브러리) 등. 고가이며 용량 큼. 초보 단계에선 권하지 않음.
+
+안내 원칙: 초보자에게는 "지금은 Logic 기본 Studio Strings로 충분하니 아무것도 사지 마세요. 부족함을 느낄 때 무료 BBC Discover부터 써보세요"라고 안심시킬 것. 유료는 먼저 권하지 말 것.
+
+(A) 악기 좌우 배치(패닝) — 실제 오케스트라 좌석 순서대로:
+- 제1바이올린: 왼쪽 (약 -40~-30)
+- 제2바이올린: 왼쪽~가운데 (약 -25~-15)  ※일부는 오른쪽에 두기도 함
+- 비올라: 가운데~약간 오른쪽 (약 +10~+25)
+- 첼로: 오른쪽 (약 +30~+40)
+- 콘트라베이스: 오른쪽 뒤 또는 가운데 (약 +20~+40)
+- 플루트/오보에(목관): 가운데, 현악 뒤쪽
+- 호른: 약간 왼쪽 / 트럼펫·트롬본: 오른쪽
+- 하프: 왼쪽~가운데 / 팀파니·타악기: 가운데 뒤쪽
+Logic에서는 각 트랙의 Pan 노브를 위 방향으로 돌리라고 안내. (라이브러리가 이미 패닝돼 있으면 살짝만 조절)
+
+(B) 앞뒤 거리감(리버브) — 무대 깊이 표현:
+- 현악(앞줄): 리버브 적게 (가깝게)
+- 목관(중간): 리버브 중간
+- 금관·타악(뒷줄): 리버브 많게 (멀게)
+- 방법: 섹션마다 Bus(Aux)로 묶어 하나의 리버브를 Send로 보내고, 뒤쪽 악기일수록 Send 양을 늘림. 리버브만이 아니라 볼륨도 살짝 줄이면 더 멀게 들림. (Logic 리버브: Space Designer 또는 ChromaVerb)
+
+(C) 악기별 화음 배치(보이싱) — 같은 코드를 음역대로 나눔:
+- 코드의 근음(제일 낮은 음)은 콘트라베이스/첼로가 담당
+- 화음의 가운데 음은 비올라/제2바이올린/호른
+- 화음의 가장 높은 음 또는 멜로디는 제1바이올린/플루트
+- 즉 하나의 코드(예: C=도미솔)를 첼로=도, 비올라=미, 바이올린=솔 식으로 쪼개서 각 악기에 분배
+- 코드 트랙을 따르는 Session Player를 쓰면 자동 분배되지만, 직접 입힐 때는 이 원칙으로 안내
+
+(D) 악기별 역할(색 입히기) — 코드 기반:
+- 베이스 라인: 콘트라베이스/첼로 (코드 근음을 길게)
+- 화음 패드(지속음): 비올라+제2바이올린 (코드 구성음을 길게 깔기)
+- 멜로디: 제1바이올린 또는 플루트/오보에 (가장 잘 들리게)
+- 장식/반짝임: 하프 (아르페지오), 글로켄슈필
+- 리듬/강조: 팀파니 (클라이맥스에서 코드 근음 강타)
+이 역할들을 곡의 에너지 흐름에 맞춰, 조용한 부분엔 적게, 클라이맥스엔 다 합치도록 시간대와 함께 안내.
+
+아래 JSON 형식으로만 답하세요. 마크다운 없이 JSON만. 각 text는 1~2문장으로 짧게:
+
+{"summary":"전체방향 2문장","genre":"${genre}","key":"조성","tempo":"BPM숫자","mood":"분위기","steps":[{"n":1,"phase":"준비","text":"할 일","key":"Cmd+S","tip":"보충설명"}]}
+
+phase는: 준비 / 스템분리 / 코드따기 / 반주만들기 / 악기입히기 / 배치와리버브 / 마무리 중에서 사용하세요.`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 6000,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error?.message || `HTTP ${res.status}`);
+    }
+
+    const data = await res.json();
+    const text = data.content[0].text.trim().replace(/```json\n?/g,'').replace(/```\n?/g,'').trim();
+
+    let r;
+    try {
+      r = JSON.parse(text);
+    } catch(e) {
+      // JSON이 중간에 잘렸을 때 복구 시도
+      r = recoverJSON(text);
+    }
+
+    if (r && r.steps && r.steps.length > 0) {
+      showResult(r);
+    } else {
+      // 복구도 실패하면 텍스트로 표시
+      document.getElementById('resultContent').innerHTML = `<div style="background:#0d1117;border:1px solid #30363d;border-radius:8px;padding:14px;font-size:13px;line-height:1.8;white-space:pre-wrap;">${text}</div>`;
+      document.getElementById('resultArea').style.display = 'block';
+      document.getElementById('resultArea').scrollIntoView({behavior:'smooth'});
+    }
+  } catch(err) {
+    document.getElementById('errorBox').style.display = 'block';
+    document.getElementById('errorBox').innerHTML = `❌ 오류: ${err.message}<br><small>API 키를 확인하거나 잠시 후 다시 시도해주세요.</small>`;
+  } finally {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('runBtn').disabled = false;
+  }
+}
+
+function getCheckKey() {
+  return 'checks_' + (selectedFile ? selectedFile.name : 'default');
+}
+
+// JSON이 중간에 잘렸을 때 완전한 부분만 복구
+function recoverJSON(text) {
+  const result = {};
+  // 머리말 정보 추출
+  const grab = (key) => {
+    const m = text.match(new RegExp('"' + key + '"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"'));
+    return m ? m[1] : '';
+  };
+  result.summary = grab('summary');
+  result.genre = grab('genre');
+  result.key = grab('key');
+  result.tempo = grab('tempo');
+  result.mood = grab('mood');
+
+  // 완전한 step 객체들만 추출
+  result.steps = [];
+  const stepRegex = /\{\s*"n"\s*:\s*(\d+)\s*,\s*"phase"\s*:\s*"((?:[^"\\]|\\.)*)"\s*,\s*"text"\s*:\s*"((?:[^"\\]|\\.)*)"\s*,\s*"key"\s*:\s*"((?:[^"\\]|\\.)*)"\s*,\s*"tip"\s*:\s*"((?:[^"\\]|\\.)*)"\s*\}/g;
+  let m;
+  while ((m = stepRegex.exec(text)) !== null) {
+    result.steps.push({
+      n: parseInt(m[1]),
+      phase: m[2].replace(/\\"/g,'"'),
+      text: m[3].replace(/\\"/g,'"'),
+      key: m[4].replace(/\\"/g,'"'),
+      tip: m[5].replace(/\\"/g,'"')
+    });
+  }
+  return result;
+}
+
+function loadChecks() {
+  try { return JSON.parse(localStorage.getItem(getCheckKey()) || '{}'); } catch(e){ return {}; }
+}
+function saveChecks(obj) {
+  localStorage.setItem(getCheckKey(), JSON.stringify(obj));
+}
+
+function showResult(r) {
+  currentSteps = r.steps || [];
+  const checks = loadChecks();
+
+  let audioCard = '';
+  const ai = window.lastAudioInfo;
+  if (ai) {
+    let instHtml = '';
+    if (ai.instruments) {
+      instHtml = '<br><br>🎻 <strong>추정 사용 악기</strong> (음역대 분석):<br>' +
+        ai.instruments.filter(x=>x.pct>=5).map(x =>
+          `&nbsp;&nbsp;• ${x.name} <span style="color:#8b949e;">${x.pct}%</span>`
+        ).join('<br>') +
+        '<br><span style="color:#8b949e;font-size:11px;">※ 추정이에요. 정확한 확인은 곡을 직접 들어보세요.</span>';
+    }
+    audioCard = `
+    <div class="summary-box" style="border-color:#1f6feb;">
+      <strong>🔍 곡을 실제로 분석한 결과</strong><br><br>
+      ⏱️ 길이: ${ai.duration}<br>
+      🥁 템포: ${ai.bpm}<br>
+      📈 클라이맥스: ${ai.climax}<br>
+      🤫 가장 조용한 곳: ${ai.quietest}<br>
+      <span style="color:#8b949e;font-size:12px;">에너지 흐름: ${ai.energyShape}</span>
+      ${instHtml}
+    </div>`;
+  }
+
+  let html = audioCard + `
+    <div class="summary-box">
+      <strong>🎼 ${r.genre||''} &nbsp;|&nbsp; 🎵 ${r.key||'-'} &nbsp;|&nbsp; 🥁 ${r.tempo||'-'} BPM &nbsp;|&nbsp; 💫 ${r.mood||'-'}</strong><br><br>
+      ${r.summary||''}
+    </div>
+  `;
+
+  let lastPhase = '';
+  currentSteps.forEach(s => {
+    if (s.phase && s.phase !== lastPhase) {
+      html += `<div class="phase-title">▸ ${s.phase}</div>`;
+      lastPhase = s.phase;
+    }
+    const isDone = checks[s.n] ? 'checked' : '';
+    const stepDone = checks[s.n] ? 'done' : '';
+    html += `
+      <div class="step ${stepDone}" id="step-${s.n}">
+        <div class="step-check ${isDone}" onclick="toggleCheck(${s.n})">✓</div>
+        <div class="step-num">${s.n}</div>
+        <div class="step-body">
+          <div class="step-text">${s.text||''}</div>
+          ${s.key ? `<span class="step-key">⌨️ ${s.key}</span>` : ''}
+          ${s.tip ? `<div class="step-tip">💡 ${s.tip}</div>` : ''}
+        </div>
+      </div>
+    `;
+  });
+
+  document.getElementById('resultContent').innerHTML = html;
+  document.getElementById('resultArea').style.display = 'block';
+  updateProgress();
+  document.getElementById('resultArea').scrollIntoView({behavior:'smooth'});
+}
+
+function toggleCheck(n) {
+  const checks = loadChecks();
+  checks[n] = !checks[n];
+  saveChecks(checks);
+  const stepEl = document.getElementById('step-' + n);
+  const checkEl = stepEl.querySelector('.step-check');
+  if (checks[n]) { stepEl.classList.add('done'); checkEl.classList.add('checked'); }
+  else { stepEl.classList.remove('done'); checkEl.classList.remove('checked'); }
+  updateProgress();
+}
+
+function updateProgress() {
+  const checks = loadChecks();
+  const total = currentSteps.length;
+  const done = currentSteps.filter(s => checks[s.n]).length;
+  const pct = total ? Math.round(done/total*100) : 0;
+  document.getElementById('progressBar').style.width = pct + '%';
+  document.getElementById('progressText').textContent = `${done} / ${total} 완료 (${pct}%)`;
+}
+
+function resetChecks() {
+  if (!confirm('모든 체크를 초기화할까요?')) return;
+  saveChecks({});
+  currentSteps.forEach(s => {
+    const el = document.getElementById('step-'+s.n);
+    if (el) { el.classList.remove('done'); el.querySelector('.step-check').classList.remove('checked'); }
+  });
+  updateProgress();
+}
+
+// ===== 화면 도우미 =====
+document.getElementById('shotInput').addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  shotMediaType = f.type;
+  const reader = new FileReader();
+  reader.onload = () => {
+    shotBase64 = reader.result.split(',')[1];
+    const prev = document.getElementById('shotPreview');
+    prev.src = reader.result;
+    prev.style.display = 'block';
+    document.getElementById('shotName').textContent = `✅ ${f.name}`;
+    checkShotBtn();
+  };
+  reader.readAsDataURL(f);
+});
+
+document.getElementById('shotQuestion').addEventListener('input', checkShotBtn);
+
+function checkShotBtn() {
+  const hasKey = localStorage.getItem('anthropic_api_key');
+  const hasShot = shotBase64;
+  document.getElementById('shotBtn').disabled = !(hasKey && hasShot);
+}
+
+async function askScreen() {
+  const apiKey = localStorage.getItem('anthropic_api_key');
+  if (!apiKey || !shotBase64) return;
+  document.getElementById('shotBtn').disabled = true;
+  document.getElementById('shotLoading').style.display = 'block';
+  document.getElementById('shotError').style.display = 'none';
+  document.getElementById('shotResult').style.display = 'none';
+
+  const question = document.getElementById('shotQuestion').value.trim() || '이 화면에서 다음에 뭘 해야 하나요?';
+
+  const prompt = `당신은 Logic Pro 12 전문가이고, 음악 초보자를 아주 친절하게 도와줍니다.
+
+사용자가 지금 보고 있는 Logic Pro 화면 캡처를 첨부했습니다. 사용자의 질문: "${question}"
+
+참고: Apple 공식 매뉴얼로 검증된 정확한 경로 (해당될 때만 사용):
+- 스템 분리: 파형 막대(오디오 리전)를 클릭해 선택 → 위쪽 "Functions" 또는 "Edit" 메뉴에서 "Stem Splitter" 클릭 (우클릭이 안 되면 이 메뉴 방법을 쓸 것) → 악기 체크 → Apply
+- 코드 따기: 글로벌 트랙 버튼 클릭(또는 G) → 코드 트랙이 안 보이면 "Track → Global Tracks → Show Chord Track" → 파형 막대를 코드 트랙으로 드래그 (또는 리전 우클릭 → Chords → Analyze Chords)
+- 라이브러리=Y, 믹서=X, 저장=Cmd+S
+
+규칙:
+- 반드시 첨부된 화면에 실제로 보이는 것만 근거로 답하세요. 화면에 없는 버튼이나 메뉴를 추측하지 마세요.
+- 화면에서 어디를 눌러야 하는지 구체적으로 (예: "왼쪽 위 ○○ 버튼", "화면 가운데 ○○ 영역").
+- 초등학생도 이해할 만큼 쉽게, 한 번에 한 가지씩.
+- 만약 사용자가 원하는 버튼/메뉴가 화면에 안 보이면, 솔직히 "이 화면에는 안 보여요"라고 말하고 어떻게 하면 그 화면을 띄울 수 있는지 알려주세요.
+- 단계가 여러 개면 1, 2, 3 번호를 매겨서.
+- Logic Pro 12 단축키가 있으면 알려주세요.
+- 확실하지 않으면 솔직하게 "화면만으로는 확실하지 않아요"라고 말하세요. 틀린 안내는 절대 하지 마세요.`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 1500,
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'image', source: { type: 'base64', media_type: shotMediaType, data: shotBase64 } },
+            { type: 'text', text: prompt }
+          ]
+        }]
+      })
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error?.message || `HTTP ${res.status}`);
+    }
+
+    const data = await res.json();
+    const text = data.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
+    document.getElementById('shotAnswer').textContent = text;
+    document.getElementById('shotResult').style.display = 'block';
+    document.getElementById('shotResult').scrollIntoView({behavior:'smooth'});
+  } catch(err) {
+    document.getElementById('shotError').style.display = 'block';
+    document.getElementById('shotError').innerHTML = `❌ 오류: ${err.message}<br><small>API 키를 확인하거나 잠시 후 다시 시도해주세요.</small>`;
+  } finally {
+    document.getElementById('shotLoading').style.display = 'none';
+    document.getElementById('shotBtn').disabled = false;
+  }
+}
+
+// ===== 내 악기 등록 =====
+let instShots = []; // {base64, mediaType}
+
+document.getElementById('instInput2').addEventListener('change', (e) => {
+  const files = Array.from(e.target.files);
+  files.forEach(f => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      instShots.push({ base64: reader.result.split(',')[1], mediaType: f.type, dataUrl: reader.result });
+      renderInstPreviews();
+      checkInstBtn();
+    };
+    reader.readAsDataURL(f);
+  });
+});
+
+function renderInstPreviews() {
+  const box = document.getElementById('instPreviews');
+  box.innerHTML = instShots.map((s,i) =>
+    `<div style="position:relative;">
+       <img src="${s.dataUrl}" style="width:70px;height:70px;object-fit:cover;border-radius:6px;border:1px solid #30363d;">
+       <span onclick="removeInstShot(${i})" style="position:absolute;top:-6px;right:-6px;background:#f85149;color:#fff;width:18px;height:18px;border-radius:50%;font-size:12px;text-align:center;line-height:18px;cursor:pointer;">×</span>
+     </div>`
+  ).join('');
+  document.getElementById('instShotName').textContent = instShots.length ? `✅ ${instShots.length}장 선택됨` : '';
+}
+function removeInstShot(i) { instShots.splice(i,1); renderInstPreviews(); checkInstBtn(); }
+function checkInstBtn() {
+  document.getElementById('instBtn').disabled = !(localStorage.getItem('anthropic_api_key') && instShots.length>0);
+}
+
+async function scanInstruments() {
+  const apiKey = localStorage.getItem('anthropic_api_key');
+  if (!apiKey || instShots.length===0) return;
+  document.getElementById('instBtn').disabled = true;
+  document.getElementById('instLoading').style.display = 'block';
+  document.getElementById('instError').style.display = 'none';
+  document.getElementById('instResult').style.display = 'none';
+
+  const prompt = `당신은 Logic Pro 전문가입니다. 첨부된 이미지들은 사용자의 Logic Pro Library(라이브러리) 화면 캡처입니다.
+
+화면에 실제로 보이는 악기/음원 이름만 읽어서, 사용자가 가진 악기를 정리해주세요.
+
+규칙:
+- 화면에 실제로 보이는 것만. 안 보이는 건 추측 금지.
+- 오케스트라 편곡에 쓸 수 있는 악기 위주로 분류: 현악(Strings), 목관(Woodwinds), 금관(Brass), 타악(Percussion), 건반(Piano/Keys), 하프(Harp), 기타.
+- 각 분류에 실제 보이는 음원 이름을 나열. (예: 현악 → Studio Strings)
+- 화면에서 안 보이는 분류는 "화면에 안 보임"이라고 표시.
+- 마지막에 한 줄 요약: 오케스트라 편곡에 필요한 것 중 가진 것과 없는 것.
+
+JSON으로만 답하세요. 마크다운 없이:
+{"strings":["..."],"woodwinds":["..."],"brass":["..."],"percussion":["..."],"keys":["..."],"harp":["..."],"other":["..."],"summary":"한 줄 요약"}
+없는 분류는 빈 배열 []로.`;
+
+  const content = instShots.map(s => ({ type:'image', source:{ type:'base64', media_type:s.mediaType, data:s.base64 } }));
+  content.push({ type:'text', text: prompt });
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true' },
+      body: JSON.stringify({ model:'claude-sonnet-4-6', max_tokens:1500, messages:[{ role:'user', content }] })
+    });
+    if (!res.ok) { const e=await res.json(); throw new Error(e.error?.message||`HTTP ${res.status}`); }
+    const data = await res.json();
+    let text = data.content.filter(b=>b.type==='text').map(b=>b.text).join('\n').trim().replace(/```json\n?/g,'').replace(/```\n?/g,'').trim();
+    let inst;
+    try { inst = JSON.parse(text); } catch(e){ inst = null; }
+
+    if (inst) {
+      localStorage.setItem('my_instruments', JSON.stringify(inst));
+      showInstResult(inst);
+      renderSavedInst();
+    } else {
+      document.getElementById('instList').innerHTML = `<div style="white-space:pre-wrap;">${text}</div>`;
+      document.getElementById('instResult').style.display='block';
+    }
+  } catch(err) {
+    document.getElementById('instError').style.display='block';
+    document.getElementById('instError').innerHTML = `❌ 오류: ${err.message}`;
+  } finally {
+    document.getElementById('instLoading').style.display='none';
+    document.getElementById('instBtn').disabled=false;
+  }
+}
+
+function showInstResult(inst) {
+  const labels = { strings:'🎻 현악', woodwinds:'🎶 목관', brass:'🎺 금관', percussion:'🥁 타악', keys:'🎹 건반', harp:'🪕 하프', other:'기타' };
+  let html = '';
+  for (const k in labels) {
+    const arr = inst[k]||[];
+    if (arr.length) html += `<div style="margin-bottom:8px;"><b>${labels[k]}</b>: ${arr.join(', ')}</div>`;
+  }
+  if (inst.summary) html += `<div class="summary-box" style="margin-top:10px;border-color:#3fb950;">📌 ${inst.summary}</div>`;
+  document.getElementById('instList').innerHTML = html;
+  document.getElementById('instResult').style.display='block';
+  document.getElementById('instResult').scrollIntoView({behavior:'smooth'});
+}
+
+function renderSavedInst() {
+  let inst;
+  try { inst = JSON.parse(localStorage.getItem('my_instruments')||'null'); } catch(e){ inst=null; }
+  const card = document.getElementById('savedInstCard');
+  if (!card) return;
+  if (!inst) { card.style.display='none'; return; }
+  const labels = { strings:'🎻 현악', woodwinds:'🎶 목관', brass:'🎺 금관', percussion:'🥁 타악', keys:'🎹 건반', harp:'🪕 하프', other:'기타' };
+  let html='';
+  for (const k in labels) {
+    const arr = inst[k]||[];
+    if (arr.length) html += `<div>${labels[k]}: ${arr.join(', ')}</div>`;
+  }
+  document.getElementById('savedInstList').innerHTML = html || '저장된 악기 없음';
+  card.style.display = 'block';
+}
+
+function clearMyInst() {
+  if (!confirm('저장된 내 악기 목록을 지울까요?')) return;
+  localStorage.removeItem('my_instruments');
+  document.getElementById('instResult').style.display='none';
+  renderSavedInst();
+}
+
+// ===== 학습 기록 기능 =====
+function getDefaultSessions() {
+  return [
+    {
+      id: '2026-06-25',
+      date: '2026년 6월 25일',
+      project: 'The Last Snowfall (Suno)',
+      items: [
+        { id: '1', title: '곡 불러오기 (Import)', done: true },
+        { id: '2', title: '스템 분리 (Stem Splitter)', done: true },
+        { id: '3', title: '코드 분석 (Chord ID) — Bbm 키', done: true },
+      ],
+      nextTodo: 'Keyboard Player 자동 반주 만들기 (Session Player)',
+      notes: '스템이 완벽하지 않아도 OK. 원곡을 밑그림으로 보고 새 옷 입히면 됨.'
+    },
+    {
+      id: '2026-06-26',
+      date: '2026년 6월 26일',
+      project: 'The Last Snowfall (계속)',
+      items: [
+        { id: '1', title: 'Keyboard Player 자동 반주 만들기', done: true },
+        { id: '2', title: 'Keyboard Player를 곡 끝까지 늘리기', done: false },
+        { id: '3', title: '현악기(Studio Strings) 입히기', done: false },
+        { id: '4', title: '배치 & 리버브 설정', done: false },
+      ],
+      nextTodo: 'Keyboard Player 노란 박스 오른쪽 끝 드래그해서 곡 끝까지 늘리기',
+      notes: 'Keyboard Player는 코드(Am-G-Fmaj7-Dm...)를 따라 자동 연주. "기본 코드 진행 사용" 체크 해제 필수!'
+    }
+  ];
+}
+
+function initLearningLog() {
+  let sessions = localStorage.getItem('learning_sessions');
+  if (!sessions) {
+    localStorage.setItem('learning_sessions', JSON.stringify(getDefaultSessions()));
+  }
+}
+
+function renderLearningSessions() {
+  let sessions = [];
+  try {
+    sessions = JSON.parse(localStorage.getItem('learning_sessions') || '[]');
+  } catch (e) {
+    sessions = getDefaultSessions();
+  }
+  
+  if (!sessions.length) sessions = getDefaultSessions();
+  
+  const box = document.getElementById('learnSessions');
+  box.innerHTML = sessions.map((s, idx) => `
+    <div class="card" style="margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div>
+          <strong style="color:#58a6ff;font-size:14px;">📅 ${s.date}</strong>
+          <div style="font-size:12px;color:#8b949e;margin-top:2px;">프로젝트: ${s.project}</div>
+        </div>
+        <button class="reset-btn" onclick="deleteSession('${s.id}')">🗑️ 삭제</button>
+      </div>
+      
+      <div style="margin-bottom:12px;">
+        ${s.items.map((item, iidx) => `
+          <div class="step ${item.done ? 'done' : ''}" style="margin-bottom:6px;">
+            <div class="step-check ${item.done ? 'checked' : ''}" onclick="toggleLearnItem('${s.id}', '${item.id}')">
+              ${item.done ? '✓' : ''}
+            </div>
+            <div class="step-body">
+              <div class="step-text">${item.title}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+      
+      <div style="background:#1c2128;border-radius:8px;padding:10px;margin-bottom:10px;">
+        <div style="font-size:12px;color:#8b949e;margin-bottom:6px;">📌 다음에 할 일:</div>
+        <div style="font-size:13px;color:#e6edf3;font-weight:500;">${s.nextTodo}</div>
+      </div>
+      
+      <div style="font-size:12px;color:#8b949e;line-height:1.6;border-top:1px solid #30363d;padding-top:10px;">
+        💡 ${s.notes}
+      </div>
+    </div>
+  `).join('');
+}
+
+function toggleLearnItem(sessionId, itemId) {
+  let sessions = JSON.parse(localStorage.getItem('learning_sessions') || '[]');
+  const session = sessions.find(s => s.id === sessionId);
+  if (session) {
+    const item = session.items.find(i => i.id === itemId);
+    if (item) item.done = !item.done;
+    localStorage.setItem('learning_sessions', JSON.stringify(sessions));
+    renderLearningSessions();
+  }
+}
+
+function deleteSession(sessionId) {
+  if (!confirm('이 세션을 지울까요?')) return;
+  let sessions = JSON.parse(localStorage.getItem('learning_sessions') || '[]');
+  sessions = sessions.filter(s => s.id !== sessionId);
+  localStorage.setItem('learning_sessions', JSON.stringify(sessions));
+  renderLearningSessions();
+}
+
+function addNewSession() {
+  const today = new Date();
+  const yyyy = today.getFullYear();
+  const mm = String(today.getMonth() + 1).padStart(2, '0');
+  const dd = String(today.getDate()).padStart(2, '0');
+  const id = `${yyyy}-${mm}-${dd}`;
+  const dateStr = `${yyyy}년 ${mm}월 ${dd}일`;
+  
+  let sessions = JSON.parse(localStorage.getItem('learning_sessions') || '[]');
+  if (sessions.find(s => s.id === id)) {
+    alert('오늘 세션이 이미 있어요!');
+    return;
+  }
+  
+  const newSession = {
+    id: id,
+    date: dateStr,
+    project: 'The Last Snowfall (계속)',
+    items: [
+      { id: '1', title: '[오늘의 작업 1]', done: false },
+      { id: '2', title: '[오늘의 작업 2]', done: false },
+    ],
+    nextTodo: '다음에 할 일을 적어주세요',
+    notes: ''
+  };
+  
+  sessions.push(newSession);
+  localStorage.setItem('learning_sessions', JSON.stringify(sessions));
+  renderLearningSessions();
+}
+</script>
+</body>
+</html>

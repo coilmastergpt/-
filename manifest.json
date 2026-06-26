@@ -1,0 +1,13 @@
+{
+  "name": "오케스트라 편곡 분석기",
+  "short_name": "편곡분석기",
+  "description": "AI가 음악을 분석해서 오케스트라 편곡 지시를 해드려요",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#1f6feb",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
